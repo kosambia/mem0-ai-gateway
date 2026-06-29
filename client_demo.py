@@ -46,15 +46,18 @@ def run_demo():
         def release_connection(self, conn):
             self.pool.append(conn)
             
-        # BUG HERE: This query execution function opens a cursor but never closes it.
-        # It will cause connection leaks over time!
+        # FIX: Correctly close the cursor and release the connection in try/finally blocks.
         def execute_query(self, query):
             conn = self.get_connection()
-            cursor = conn.cursor()
-            cursor.execute(query)
-            result = cursor.fetchall()
-            # missing: cursor.close() and releasing the connection!
-            return result
+            try:
+                cursor = conn.cursor()
+                try:
+                    cursor.execute(query)
+                    return cursor.fetchall()
+                finally:
+                    cursor.close()
+            finally:
+                self.release_connection(conn)
     """ * 100  # Repeat to simulate a very large context
     
     # --- Turn 1: Cache Miss & Route to HEAVY ---
